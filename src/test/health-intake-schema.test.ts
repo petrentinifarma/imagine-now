@@ -43,7 +43,7 @@ describe("health intake validation", () => {
     const result = healthIntakeFormSchema.parse({ ...validIntake, height: "1.73" });
     expect(parseWeight(result.height)).toBe(1.73);
   });
-  it("moves existing drafts past the inserted height screen without losing answers", () => {
+  it("keeps original draft positions after combining weight and height", () => {
     const result = draftSchema.parse({
       version: 3,
       savedAt: 1,
@@ -51,8 +51,17 @@ describe("health intake validation", () => {
       step: 3,
       data: validIntake,
     });
-    expect(result.step).toBe(4);
+    expect(result.step).toBe(3);
     expect(result.data.name).toBe("Maria de Fátima");
+  });
+  it("moves the former height screen to the combined measurements screen", () => {
+    const result = draftSchema.parse({ version: 4, savedAt: 1, expiresAt: 2, step: 3, data: validIntake });
+    expect(result.step).toBe(2);
+    expect(result.data.height).toBe("1,73");
+    expect(result.data.weight).toBe("72,5");
+  });
+  it("keeps review accessible for existing drafts", () => {
+    expect(draftSchema.parse({ version: 4, savedAt: 1, expiresAt: 2, step: 20, data: validIntake }).step).toBe(19);
   });
   it("accepts a complete, bounded submission", () => {
     const result = healthIntakeSubmissionSchema.safeParse({

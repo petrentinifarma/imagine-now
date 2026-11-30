@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { TurnstileWidget } from "@/components/turnstile-widget";
 import { cn } from "@/lib/utils";
+import { calculateBmi, bmiCategories } from "@/lib/bmi";
 import { submitHealthIntake } from "@/lib/health-intake.functions";
 import {
   DRAFT_STORAGE_KEY,
@@ -98,7 +99,7 @@ const initialData: HealthIntakeFormData = {
   additionalTwo: "",
 };
 
-const totalQuestions = 6 + 4 + improvementItems.length + 2;
+const totalQuestions = 5 + 4 + improvementItems.length + 2;
 const turnstileSiteKey = import.meta.env["VITE_TURNSTILE_SITE_KEY"] ?? "";
 const privacyContact =
   import.meta.env["VITE_PRIVACY_CONTACT"] ??
@@ -195,7 +196,7 @@ export function HealthIntakeApp() {
       window.localStorage.setItem(
         DRAFT_STORAGE_KEY,
         JSON.stringify({
-          version: 4,
+          version: 5,
           savedAt,
           expiresAt: savedAt + DRAFT_TTL_MS,
           data,
@@ -237,14 +238,6 @@ export function HealthIntakeApp() {
         placeholder: "Ex.: 72,5",
       },
       {
-        title: "Qual sua altura?",
-        eyebrow: "Identificação",
-        hint: "Informe sua altura em metros.",
-        key: "height" as const,
-        type: "text",
-        placeholder: "Ex.: 1,73",
-      },
-      {
         title: "Qual é a sua profissão?",
         eyebrow: "Identificação",
         hint: "Pode informar sua ocupação atual ou anterior.",
@@ -264,7 +257,7 @@ export function HealthIntakeApp() {
     return identification;
   }, []);
 
-  const questionNumber = Math.min(step + 1 - (step > 10 ? 1 : 0), totalQuestions);
+  const questionNumber = Math.min(step + 1 - (step > 9 ? 1 : 0), totalQuestions);
   const progress = Math.round((questionNumber / totalQuestions) * 100);
 
   function update<K extends keyof HealthIntakeFormData>(key: K, value: HealthIntakeFormData[K]) {
@@ -310,32 +303,28 @@ export function HealthIntakeApp() {
       return "O nome deve ter no máximo 120 caracteres.";
     if (step === 1 && (!data.age || Number(data.age) < 18 || Number(data.age) > 120))
       return "Informe uma idade válida entre 18 e 120 anos.";
-    if (
-      step === 2 &&
-      data.weight &&
-      (Number(data.weight.replace(",", ".")) <= 0 || Number(data.weight.replace(",", ".")) > 400)
-    )
-      return "Confira o peso informado.";
-    if (step === 3) {
-      const result = healthIntakeFormSchema.shape.height.safeParse(data.height);
-      if (!result.success) return result.error.issues[0]?.message ?? "Confira a altura informada.";
+    if (step === 2) {
+      const weight = healthIntakeFormSchema.shape.weight.safeParse(data.weight);
+      if (!weight.success) return weight.error.issues[0]?.message ?? "Confira o peso informado.";
+      const height = healthIntakeFormSchema.shape.height.safeParse(data.height);
+      if (!height.success) return height.error.issues[0]?.message ?? "Confira a altura informada.";
     }
-    if (step === 4 && data.profession.trim().length > 120)
+    if (step === 3 && data.profession.trim().length > 120)
       return "A profissão deve ter no máximo 120 caracteres.";
-    if (step === 5 && data.phone.replace(/\D/g, "").length < 8)
+    if (step === 4 && data.phone.replace(/\D/g, "").length < 8)
       return "Informe um telefone válido.";
-    if (step === 5 && data.phone.trim().length > 24)
+    if (step === 4 && data.phone.trim().length > 24)
       return "O telefone deve ter no máximo 24 caracteres.";
-    if (step === 6 && data.complaint.trim().length < 3)
+    if (step === 5 && data.complaint.trim().length < 3)
       return "Conte brevemente o que está incomodando você.";
-    if (step === 6 && data.complaint.trim().length > 3000)
+    if (step === 5 && data.complaint.trim().length > 3000)
       return "Resuma a queixa em até 3.000 caracteres.";
-    if (step === 7 && data.complaintDetails.trim().length > 3000)
+    if (step === 6 && data.complaintDetails.trim().length > 3000)
       return "Resuma os detalhes em até 3.000 caracteres.";
-    if (step === 8 && data.expectations.trim().length > 3000)
+    if (step === 7 && data.expectations.trim().length > 3000)
       return "Resuma suas expectativas em até 3.000 caracteres.";
-    if (step === 9 && data.complaintScore === null) return "Escolha uma nota de 0 a 10.";
-    const improvementIndex = step - 11;
+    if (step === 8 && data.complaintScore === null) return "Escolha uma nota de 0 a 10.";
+    const improvementIndex = step - 10;
     if (improvementIndex >= 0 && improvementIndex < improvementItems.length) {
       const item = improvementItems[improvementIndex];
       if (!item) return "";
@@ -555,10 +544,10 @@ export function HealthIntakeApp() {
     );
   }
 
-  const reviewStep = 11 + improvementItems.length + 2;
+  const reviewStep = 10 + improvementItems.length + 2;
   const isReview = step === reviewStep;
-  const isTransition = step === 10;
-  const improvementIndex = step - 11;
+  const isTransition = step === 9;
+  const improvementIndex = step - 10;
   const currentImprovement =
     improvementIndex >= 0 && improvementIndex < improvementItems.length
       ? improvementItems[improvementIndex]
@@ -609,7 +598,7 @@ export function HealthIntakeApp() {
 
       <div className="mx-auto flex min-h-[calc(100dvh-97px)] max-w-3xl flex-col px-5 py-8 sm:px-8 sm:py-12">
         <section key={step} className="animate-fade-in flex flex-1 flex-col">
-          {currentIdentification && (
+          {currentIdentification && step !== 2 && (
             <>
               <QuestionHeading
                 eyebrow={currentIdentification.eyebrow}
@@ -623,8 +612,7 @@ export function HealthIntakeApp() {
                   inputMode={
                     currentIdentification.key === "age"
                       ? "numeric"
-                      : currentIdentification.key === "weight" ||
-                          currentIdentification.key === "height"
+                      : currentIdentification.key === "weight"
                         ? "decimal"
                         : currentIdentification.type === "tel"
                           ? "tel"
@@ -648,21 +636,17 @@ export function HealthIntakeApp() {
                   placeholder={currentIdentification.placeholder}
                   value={data[currentIdentification.key]}
                   onChange={(event) => update(currentIdentification.key, event.target.value)}
-                  className={cn(
-                    "h-16 rounded-xl border-2 px-5 text-xl shadow-none placeholder:text-base md:text-xl",
-                    currentIdentification.key === "height" && "pr-14",
-                  )}
+                  className="h-16 rounded-xl border-2 px-5 text-xl shadow-none placeholder:text-base md:text-xl"
                 />
-                {currentIdentification.key === "height" && (
-                  <span className="pointer-events-none absolute inset-y-0 right-5 flex items-center text-xl text-muted-foreground">
-                    m
-                  </span>
-                )}
               </div>
             </>
           )}
 
-          {step === 6 && (
+          {step === 2 && (
+            <Measurements weight={data.weight} height={data.height} onChange={update} />
+          )}
+
+          {step === 5 && (
             <>
               <QuestionHeading
                 eyebrow="Queixa principal"
@@ -679,7 +663,7 @@ export function HealthIntakeApp() {
               />
             </>
           )}
-          {step === 7 && (
+          {step === 6 && (
             <>
               <QuestionHeading
                 eyebrow="Queixa principal"
@@ -696,7 +680,7 @@ export function HealthIntakeApp() {
               />
             </>
           )}
-          {step === 8 && (
+          {step === 7 && (
             <>
               <QuestionHeading
                 eyebrow="Expectativas"
@@ -713,7 +697,7 @@ export function HealthIntakeApp() {
               />
             </>
           )}
-          {step === 9 && (
+          {step === 8 && (
             <>
               <QuestionHeading
                 eyebrow="Como você se sente"
@@ -822,7 +806,7 @@ export function HealthIntakeApp() {
               );
             })()}
 
-          {step === 18 && (
+          {step === 17 && (
             <>
               <QuestionHeading
                 eyebrow="Para completar"
@@ -839,7 +823,7 @@ export function HealthIntakeApp() {
               />
             </>
           )}
-          {step === 19 && (
+          {step === 18 && (
             <>
               <QuestionHeading
                 eyebrow="Última pergunta"
@@ -992,10 +976,10 @@ function Review({ data, onEdit }: { data: HealthIntakeFormData; onEdit: (step: n
         <ReviewBlock
           title="Queixa principal"
           value={`${data.complaint}${data.complaintDetails ? `\n${data.complaintDetails}` : ""}\nNota: ${data.complaintScore}`}
-          onClick={() => onEdit(6)}
+          onClick={() => onEdit(5)}
         />
         {data.expectations && (
-          <ReviewBlock title="Expectativas" value={data.expectations} onClick={() => onEdit(8)} />
+          <ReviewBlock title="Expectativas" value={data.expectations} onClick={() => onEdit(7)} />
         )}
         <ReviewBlock
           title="Melhorias buscadas"
@@ -1005,13 +989,13 @@ function Review({ data, onEdit }: { data: HealthIntakeFormData; onEdit: (step: n
               .map((item) => item.title)
               .join(" · ") || "Sem observações adicionais"
           }`}
-          onClick={() => onEdit(11)}
+          onClick={() => onEdit(10)}
         />
         {(data.additionalOne || data.additionalTwo) && (
           <ReviewBlock
             title="Observações finais"
             value={[data.additionalOne, data.additionalTwo].filter(Boolean).join("\n")}
-            onClick={() => onEdit(18)}
+            onClick={() => onEdit(17)}
           />
         )}
       </div>
@@ -1052,6 +1036,59 @@ function ReviewBlock({
       >
         <Pencil className="h-4 w-4" />
       </Button>
+    </div>
+  );
+}
+
+function Measurements({ weight, height, onChange }: {
+  weight: string;
+  height: string;
+  onChange: (key: "weight" | "height", value: string) => void;
+}) {
+  const bmi = calculateBmi(weight, height);
+  const decimal = (value: number, digits: number) => value.toLocaleString("pt-BR", {
+    minimumFractionDigits: digits, maximumFractionDigits: digits,
+  });
+  const formattedWeight = bmi?.kg.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  return (
+    <div>
+      <p className="text-sm font-bold uppercase text-accent">Identificação</p>
+      <h1 className="mb-6 mt-3 font-display text-3xl text-foreground sm:text-4xl">Peso e altura</h1>
+      <div className="space-y-4">
+        {([{ key: "weight", label: "Peso (em Kg):", unit: "kg", value: weight, placeholder: "Ex.: 70" },
+           { key: "height", label: "Altura (em Metros):", unit: "m", value: height, placeholder: "Ex.: 1,70" }] as const).map((field) => (
+          <div key={field.key}>
+            <label htmlFor={field.key} className="mb-2 block text-lg font-bold text-foreground">{field.label}</label>
+            <div className="relative">
+              <Input id={field.key} type="text" inputMode="decimal" maxLength={field.key === "weight" ? 10 : 4}
+                placeholder={field.placeholder} value={field.value}
+                onChange={(event) => onChange(field.key, event.target.value)}
+                className="h-14 rounded-xl border-2 px-4 pr-14 text-xl shadow-none md:text-xl" />
+              <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-lg text-muted-foreground">{field.unit}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      {bmi && (
+        <div aria-live="polite" className="mt-5 border-l-4 border-accent bg-secondary px-4 py-3">
+          <p className="text-base text-secondary-foreground">{formattedWeight} kg | Altura: {decimal(bmi.meters, 2)} m</p>
+          <p className="mt-1 text-2xl font-bold text-primary">IMC: {decimal(bmi.value, 1)} kg/m²</p>
+          <p className="mt-1 text-lg font-semibold text-secondary-foreground">{bmi.category.label}</p>
+          <p className="mt-2 break-words text-base text-muted-foreground">IMC = {formattedWeight} ÷ ({decimal(bmi.meters, 2)} × {decimal(bmi.meters, 2)}) = {formattedWeight} ÷ {decimal(bmi.meters * bmi.meters, 2)} ≈ {decimal(bmi.value, 1)} kg/m²</p>
+        </div>
+      )}
+      <details className="mt-4 text-foreground">
+        <summary className="cursor-pointer text-base font-bold">Tabela Padrão (Adultos — OMS)</summary>
+        <dl className="mt-3 divide-y divide-border">
+          {bmiCategories.map((category) => (
+            <div key={category.label} className="py-2 text-base">
+              <dt className="font-bold">{category.range}:</dt>
+              <dd className="text-muted-foreground">{category.label}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">O IMC é uma referência para adultos e não substitui a avaliação individual, especialmente após os 60 anos.</p>
     </div>
   );
 }

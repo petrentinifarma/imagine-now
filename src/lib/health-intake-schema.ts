@@ -169,7 +169,7 @@ export type HealthIntakeSubmission = z.infer<typeof healthIntakeSubmissionSchema
 
 export const draftSchema = z
   .object({
-    version: z.union([z.literal(3), z.literal(4)]),
+    version: z.union([z.literal(3), z.literal(4), z.literal(5)]),
     savedAt: z.number().int().positive(),
     expiresAt: z.number().int().positive(),
     step: z.number().int().min(0).max(20),
@@ -177,8 +177,8 @@ export const draftSchema = z
   })
   .transform((draft) => ({
     ...draft,
-    version: 4 as const,
-    step: draft.version === 3 && draft.step >= 3 ? draft.step + 1 : draft.step,
+    version: 5 as const,
+    step: draft.version === 4 && draft.step >= 3 ? draft.step - 1 : draft.step,
   }));
 
 export function parseWeight(value: string): number | null {

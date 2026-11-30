@@ -17,3 +17,4 @@
 - Asaas and Google Calendar are called only from *.server.ts helpers through the connector gateway; orders are confirmed by one confirmPayment used by both the webhook and the confirmation page poll.
 
 - Store height in meters in the existing private intake JSON and include it in the shared workbook generator; this preserves older records without rewriting them.
+- Calculate BMI in a browser-safe helper from the combined measurement screen without adding persisted fields; this preserves the existing private intake contract.
