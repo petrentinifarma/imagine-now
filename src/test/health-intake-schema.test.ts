@@ -4,6 +4,8 @@ import {
   PRIVACY_NOTICE_VERSION,
   draftSchema,
   healthIntakeSubmissionSchema,
+  healthIntakeFormSchema,
+  parseWeight,
   type HealthIntakeFormData,
 } from "@/lib/health-intake-schema";
 
@@ -11,6 +13,7 @@ const validIntake: HealthIntakeFormData = {
   name: "Maria de Fátima",
   age: "58",
   weight: "72,5",
+  height: "1,73",
   profession: "Professora",
   phone: "(11) 99999-9999",
   complaint: "Fadiga há dois meses.",
@@ -31,6 +34,26 @@ const validIntake: HealthIntakeFormData = {
 };
 
 describe("health intake validation", () => {
+  it("accepts height in meters with a decimal comma and stores 1.73", () => {
+    const result = healthIntakeFormSchema.parse(validIntake);
+    expect(parseWeight(result.height)).toBe(1.73);
+    expect(healthIntakeFormSchema.safeParse({ ...validIntake, height: "173" }).success).toBe(false);
+  });
+  it("accepts a decimal point for height in meters", () => {
+    const result = healthIntakeFormSchema.parse({ ...validIntake, height: "1.73" });
+    expect(parseWeight(result.height)).toBe(1.73);
+  });
+  it("moves existing drafts past the inserted height screen without losing answers", () => {
+    const result = draftSchema.parse({
+      version: 3,
+      savedAt: 1,
+      expiresAt: 2,
+      step: 3,
+      data: validIntake,
+    });
+    expect(result.step).toBe(4);
+    expect(result.data.name).toBe("Maria de Fátima");
+  });
   it("accepts a complete, bounded submission", () => {
     const result = healthIntakeSubmissionSchema.safeParse({
       intake: validIntake,

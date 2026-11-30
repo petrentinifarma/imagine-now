@@ -100,6 +100,7 @@ export const submitHealthIntake = createServerFn({ method: "POST" })
       complaint_details: data.intake.complaintDetails.trim() || null,
       complaint_score: data.intake.complaintScore,
       improvement_answers: {
+        height_m: parseWeight(data.intake.height),
         goals: data.intake.improvements,
         expectations: data.intake.expectations.trim() || null,
         additional_notes: [data.intake.additionalOne, data.intake.additionalTwo]

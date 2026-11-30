@@ -15,3 +15,5 @@
 - Verify every screen against a 390x844 viewport before calling it done; content that falls below the fold is unreadable for this audience.
 - Package prices live only in src/lib/plans.ts and charges are computed server-side from it; the browser never sends an amount.
 - Asaas and Google Calendar are called only from *.server.ts helpers through the connector gateway; orders are confirmed by one confirmPayment used by both the webhook and the confirmation page poll.
+
+- Store height in meters in the existing private intake JSON and include it in the shared workbook generator; this preserves older records without rewriting them.

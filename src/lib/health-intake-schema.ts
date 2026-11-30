@@ -25,6 +25,7 @@ export type HealthIntakeFormData = {
   name: string;
   age: string;
   weight: string;
+  height: string;
   profession: string;
   phone: string;
   complaint: string;
@@ -93,6 +94,23 @@ const localizedWeightSchema = z
     return parsed > 0 && parsed <= 400;
   }, "Confira o peso informado.");
 
+const localizedHeightSchema = z
+  .string()
+  .trim()
+  .max(4)
+  .refine((value) => value === "" || /^\d(?:[.,]\d{1,2})?$/.test(value), {
+    message: "Informe sua altura em metros, como 1,73.",
+  })
+  .refine(
+    (value) =>
+      value === "" ||
+      (Number(value.replace(",", ".")) >= 0.5 && Number(value.replace(",", ".")) <= 2.5),
+    {
+      message: "Confira sua altura em metros, como 1,73.",
+    },
+  )
+  .default("");
+
 export const healthIntakeFormSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome.").max(120),
   age: z
@@ -103,6 +121,7 @@ export const healthIntakeFormSchema = z.object({
       message: "Informe uma idade válida entre 18 e 120 anos.",
     }),
   weight: localizedWeightSchema,
+  height: localizedHeightSchema,
   profession: z.string().trim().max(120),
   phone: z
     .string()
@@ -125,6 +144,7 @@ export const draftFormDataSchema = z.object({
   name: z.string().max(120),
   age: z.string().max(3),
   weight: z.string().max(10),
+  height: z.string().max(4).default(""),
   profession: z.string().max(120),
   phone: z.string().max(24),
   complaint: z.string().max(3000),
@@ -147,13 +167,19 @@ export const healthIntakeSubmissionSchema = z.object({
 
 export type HealthIntakeSubmission = z.infer<typeof healthIntakeSubmissionSchema>;
 
-export const draftSchema = z.object({
-  version: z.literal(3),
-  savedAt: z.number().int().positive(),
-  expiresAt: z.number().int().positive(),
-  step: z.number().int().min(0).max(19),
-  data: draftFormDataSchema,
-});
+export const draftSchema = z
+  .object({
+    version: z.union([z.literal(3), z.literal(4)]),
+    savedAt: z.number().int().positive(),
+    expiresAt: z.number().int().positive(),
+    step: z.number().int().min(0).max(20),
+    data: draftFormDataSchema,
+  })
+  .transform((draft) => ({
+    ...draft,
+    version: 4 as const,
+    step: draft.version === 3 && draft.step >= 3 ? draft.step + 1 : draft.step,
+  }));
 
 export function parseWeight(value: string): number | null {
   return value.trim() ? Number(value.replace(",", ".")) : null;

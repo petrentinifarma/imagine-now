@@ -149,6 +149,7 @@ function rawRow(record) {
     patient_name: normalizeText(record.patient_name),
     age: finiteNumber(record.age),
     weight_kg: finiteNumber(record.weight_kg),
+    height_m: finiteNumber(record.improvement_answers?.height_m),
     profession: normalizeText(record.profession),
     phone: normalizeText(record.phone),
     normalized_phone: identity.phone,
@@ -274,6 +275,7 @@ function evolutionColumns() {
     numberColumn("Média de saúde (0–10)", "health_average", 22),
     numberColumn("Δ saúde vs. anterior", "health_delta", 20),
     numberColumn("Peso (kg)", "weight_kg", 14),
+    numberColumn("Altura (m)", "height_m", 14),
     numberColumn("Δ peso vs. anterior", "weight_delta", 19),
     ...IMPROVEMENT_FIELDS.map(([key, label]) =>
       numberColumn(`${label} (0–10)`, `${key}_score`, Math.max(16, label.length + 8)),
@@ -290,6 +292,7 @@ function rawColumns() {
     textColumn("Paciente", "patient_name", 28),
     numberColumn("Idade", "age", 10, "integer"),
     numberColumn("Peso (kg)", "weight_kg", 14),
+    numberColumn("Altura (m)", "height_m", 14),
     textColumn("Profissão", "profession", 24),
     textColumn("Telefone informado", "phone", 20),
     textColumn("Telefone normalizado", "normalized_phone", 20),
@@ -412,6 +415,7 @@ function latestPatientRows(records) {
     add("Profissão", normalizeText(current.profession));
     add("Telefone", normalizeText(current.phone));
     add("Peso atual (kg)", finiteNumber(current.weight_kg));
+    add("Altura (m)", finiteNumber(current.improvement_answers?.height_m) ?? "Não respondeu");
     add("Variação do peso desde a primeira (kg)", summary?.weight_change ?? null);
     add("Queixa principal", normalizeText(current.main_complaint));
     add("Detalhes da queixa", normalizeText(current.complaint_details));
@@ -527,7 +531,9 @@ function sharedStringIndex(text) {
 }
 
 function sharedStringsXml(list, count) {
-  const items = list.map((text) => `<si><t xml:space="preserve">${sanitizeXml(text)}</t></si>`).join("");
+  const items = list
+    .map((text) => `<si><t xml:space="preserve">${sanitizeXml(text)}</t></si>`)
+    .join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${count}" uniqueCount="${list.length}">${items}</sst>`;
 }

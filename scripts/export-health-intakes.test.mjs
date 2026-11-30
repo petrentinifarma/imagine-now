@@ -151,3 +151,15 @@ test("gera um XLSX editável com ficha vertical e texto do paciente sem fórmula
     formulaLikeText,
   );
 });
+
+test("exporta altura de 1,73 m na ficha e nos dados completos", () => {
+  const record = assessment();
+  record.improvement_answers.height_m = 1.73;
+  const model = buildWorkbookModel([record]);
+  assert.equal(model[0].rows.find((row) => row.field === "Altura (m)").value, 1.73);
+  assert.equal(buildExportData([record]).raw[0].height_m, 1.73);
+  assert.equal(
+    buildWorkbookModel([assessment()])[0].rows.find((row) => row.field === "Altura (m)").value,
+    "Não respondeu",
+  );
+});

@@ -78,6 +78,7 @@ const initialData: HealthIntakeFormData = {
   name: "",
   age: "",
   weight: "",
+  height: "",
   profession: "",
   phone: "",
   complaint: "",
@@ -97,7 +98,7 @@ const initialData: HealthIntakeFormData = {
   additionalTwo: "",
 };
 
-const totalQuestions = 5 + 4 + improvementItems.length + 2;
+const totalQuestions = 6 + 4 + improvementItems.length + 2;
 const turnstileSiteKey = import.meta.env["VITE_TURNSTILE_SITE_KEY"] ?? "";
 const privacyContact =
   import.meta.env["VITE_PRIVACY_CONTACT"] ??
@@ -194,7 +195,7 @@ export function HealthIntakeApp() {
       window.localStorage.setItem(
         DRAFT_STORAGE_KEY,
         JSON.stringify({
-          version: 3,
+          version: 4,
           savedAt,
           expiresAt: savedAt + DRAFT_TTL_MS,
           data,
@@ -236,6 +237,14 @@ export function HealthIntakeApp() {
         placeholder: "Ex.: 72,5",
       },
       {
+        title: "Qual sua altura?",
+        eyebrow: "Identificação",
+        hint: "Informe sua altura em metros.",
+        key: "height" as const,
+        type: "text",
+        placeholder: "Ex.: 1,73",
+      },
+      {
         title: "Qual é a sua profissão?",
         eyebrow: "Identificação",
         hint: "Pode informar sua ocupação atual ou anterior.",
@@ -255,7 +264,7 @@ export function HealthIntakeApp() {
     return identification;
   }, []);
 
-  const questionNumber = Math.min(step + 1 - (step > 9 ? 1 : 0), totalQuestions);
+  const questionNumber = Math.min(step + 1 - (step > 10 ? 1 : 0), totalQuestions);
   const progress = Math.round((questionNumber / totalQuestions) * 100);
 
   function update<K extends keyof HealthIntakeFormData>(key: K, value: HealthIntakeFormData[K]) {
@@ -307,22 +316,26 @@ export function HealthIntakeApp() {
       (Number(data.weight.replace(",", ".")) <= 0 || Number(data.weight.replace(",", ".")) > 400)
     )
       return "Confira o peso informado.";
-    if (step === 3 && data.profession.trim().length > 120)
+    if (step === 3) {
+      const result = healthIntakeFormSchema.shape.height.safeParse(data.height);
+      if (!result.success) return result.error.issues[0]?.message ?? "Confira a altura informada.";
+    }
+    if (step === 4 && data.profession.trim().length > 120)
       return "A profissão deve ter no máximo 120 caracteres.";
-    if (step === 4 && data.phone.replace(/\D/g, "").length < 8)
+    if (step === 5 && data.phone.replace(/\D/g, "").length < 8)
       return "Informe um telefone válido.";
-    if (step === 4 && data.phone.trim().length > 24)
+    if (step === 5 && data.phone.trim().length > 24)
       return "O telefone deve ter no máximo 24 caracteres.";
-    if (step === 5 && data.complaint.trim().length < 3)
+    if (step === 6 && data.complaint.trim().length < 3)
       return "Conte brevemente o que está incomodando você.";
-    if (step === 5 && data.complaint.trim().length > 3000)
+    if (step === 6 && data.complaint.trim().length > 3000)
       return "Resuma a queixa em até 3.000 caracteres.";
-    if (step === 6 && data.complaintDetails.trim().length > 3000)
+    if (step === 7 && data.complaintDetails.trim().length > 3000)
       return "Resuma os detalhes em até 3.000 caracteres.";
-    if (step === 7 && data.expectations.trim().length > 3000)
+    if (step === 8 && data.expectations.trim().length > 3000)
       return "Resuma suas expectativas em até 3.000 caracteres.";
-    if (step === 8 && data.complaintScore === null) return "Escolha uma nota de 0 a 10.";
-    const improvementIndex = step - 10;
+    if (step === 9 && data.complaintScore === null) return "Escolha uma nota de 0 a 10.";
+    const improvementIndex = step - 11;
     if (improvementIndex >= 0 && improvementIndex < improvementItems.length) {
       const item = improvementItems[improvementIndex];
       if (!item) return "";
@@ -542,10 +555,10 @@ export function HealthIntakeApp() {
     );
   }
 
-  const reviewStep = 10 + improvementItems.length + 2;
+  const reviewStep = 11 + improvementItems.length + 2;
   const isReview = step === reviewStep;
-  const isTransition = step === 9;
-  const improvementIndex = step - 10;
+  const isTransition = step === 10;
+  const improvementIndex = step - 11;
   const currentImprovement =
     improvementIndex >= 0 && improvementIndex < improvementItems.length
       ? improvementItems[improvementIndex]
@@ -603,38 +616,53 @@ export function HealthIntakeApp() {
                 title={currentIdentification.title}
                 hint={currentIdentification.hint}
               />
-              <Input
-                autoFocus
-                inputMode={
-                  currentIdentification.key === "age"
-                    ? "numeric"
-                    : currentIdentification.key === "weight"
-                      ? "decimal"
-                      : currentIdentification.type === "tel"
-                        ? "tel"
-                        : "text"
-                }
-                type={currentIdentification.key === "weight" ? "text" : currentIdentification.type}
-                min={currentIdentification.key === "age" ? 18 : undefined}
-                max={currentIdentification.key === "age" ? 120 : undefined}
-                maxLength={
-                  currentIdentification.key === "name" || currentIdentification.key === "profession"
-                    ? 120
-                    : currentIdentification.key === "phone"
-                      ? 24
-                      : currentIdentification.key === "weight"
-                        ? 10
-                        : undefined
-                }
-                placeholder={currentIdentification.placeholder}
-                value={data[currentIdentification.key]}
-                onChange={(event) => update(currentIdentification.key, event.target.value)}
-                className="h-16 rounded-xl border-2 px-5 text-xl shadow-none placeholder:text-base md:text-xl"
-              />
+              <div className="relative">
+                <Input
+                  aria-label={currentIdentification.title}
+                  autoFocus
+                  inputMode={
+                    currentIdentification.key === "age"
+                      ? "numeric"
+                      : currentIdentification.key === "weight" ||
+                          currentIdentification.key === "height"
+                        ? "decimal"
+                        : currentIdentification.type === "tel"
+                          ? "tel"
+                          : "text"
+                  }
+                  type={
+                    currentIdentification.key === "weight" ? "text" : currentIdentification.type
+                  }
+                  min={currentIdentification.key === "age" ? 18 : undefined}
+                  max={currentIdentification.key === "age" ? 120 : undefined}
+                  maxLength={
+                    currentIdentification.key === "name" ||
+                    currentIdentification.key === "profession"
+                      ? 120
+                      : currentIdentification.key === "phone"
+                        ? 24
+                        : currentIdentification.key === "weight"
+                          ? 10
+                          : undefined
+                  }
+                  placeholder={currentIdentification.placeholder}
+                  value={data[currentIdentification.key]}
+                  onChange={(event) => update(currentIdentification.key, event.target.value)}
+                  className={cn(
+                    "h-16 rounded-xl border-2 px-5 text-xl shadow-none placeholder:text-base md:text-xl",
+                    currentIdentification.key === "height" && "pr-14",
+                  )}
+                />
+                {currentIdentification.key === "height" && (
+                  <span className="pointer-events-none absolute inset-y-0 right-5 flex items-center text-xl text-muted-foreground">
+                    m
+                  </span>
+                )}
+              </div>
             </>
           )}
 
-          {step === 5 && (
+          {step === 6 && (
             <>
               <QuestionHeading
                 eyebrow="Queixa principal"
@@ -651,7 +679,7 @@ export function HealthIntakeApp() {
               />
             </>
           )}
-          {step === 6 && (
+          {step === 7 && (
             <>
               <QuestionHeading
                 eyebrow="Queixa principal"
@@ -668,7 +696,7 @@ export function HealthIntakeApp() {
               />
             </>
           )}
-          {step === 7 && (
+          {step === 8 && (
             <>
               <QuestionHeading
                 eyebrow="Expectativas"
@@ -685,7 +713,7 @@ export function HealthIntakeApp() {
               />
             </>
           )}
-          {step === 8 && (
+          {step === 9 && (
             <>
               <QuestionHeading
                 eyebrow="Como você se sente"
@@ -794,7 +822,7 @@ export function HealthIntakeApp() {
               );
             })()}
 
-          {step === 17 && (
+          {step === 18 && (
             <>
               <QuestionHeading
                 eyebrow="Para completar"
@@ -811,7 +839,7 @@ export function HealthIntakeApp() {
               />
             </>
           )}
-          {step === 18 && (
+          {step === 19 && (
             <>
               <QuestionHeading
                 eyebrow="Última pergunta"
@@ -958,16 +986,16 @@ function Review({ data, onEdit }: { data: HealthIntakeFormData; onEdit: (step: n
       <div className="space-y-3">
         <ReviewBlock
           title="Identificação"
-          value={`${data.name} · ${data.age} anos${data.weight ? ` · ${data.weight} kg` : ""}\n${data.profession || "Profissão não informada"} · ${data.phone}`}
+          value={`${data.name} · ${data.age} anos${data.weight ? ` · ${data.weight} kg` : ""}${data.height ? ` · ${data.height} m` : ""}\n${data.profession || "Profissão não informada"} · ${data.phone}`}
           onClick={() => onEdit(0)}
         />
         <ReviewBlock
           title="Queixa principal"
           value={`${data.complaint}${data.complaintDetails ? `\n${data.complaintDetails}` : ""}\nNota: ${data.complaintScore}`}
-          onClick={() => onEdit(5)}
+          onClick={() => onEdit(6)}
         />
         {data.expectations && (
-          <ReviewBlock title="Expectativas" value={data.expectations} onClick={() => onEdit(7)} />
+          <ReviewBlock title="Expectativas" value={data.expectations} onClick={() => onEdit(8)} />
         )}
         <ReviewBlock
           title="Melhorias buscadas"
@@ -977,13 +1005,13 @@ function Review({ data, onEdit }: { data: HealthIntakeFormData; onEdit: (step: n
               .map((item) => item.title)
               .join(" · ") || "Sem observações adicionais"
           }`}
-          onClick={() => onEdit(10)}
+          onClick={() => onEdit(11)}
         />
         {(data.additionalOne || data.additionalTwo) && (
           <ReviewBlock
             title="Observações finais"
             value={[data.additionalOne, data.additionalTwo].filter(Boolean).join("\n")}
-            onClick={() => onEdit(17)}
+            onClick={() => onEdit(18)}
           />
         )}
       </div>
