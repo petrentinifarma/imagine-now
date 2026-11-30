@@ -127,14 +127,16 @@ test("gera um XLSX editável com ficha vertical e texto do paciente sem fórmula
   assert.match(entries.get("xl/workbook.xml"), /name="Leia-me"/);
 
   const mobileSheet = entries.get("xl/worksheets/sheet1.xml");
-  assert.ok(mobileSheet.includes("Ficha atual do paciente"));
-  assert.ok(mobileSheet.includes("Ter mais disposição"));
+  const strings = entries.get("xl/sharedStrings.xml");
+  assert.ok(strings.includes("Ficha atual do paciente"));
+  assert.ok(strings.includes("Ter mais disposição"));
+  assert.ok(entries.get("[Content_Types].xml").includes("/xl/sharedStrings.xml"));
   assert.ok(mobileSheet.includes('activeCell="A5"'));
 
   const rawSheet = entries.get("xl/worksheets/sheet4.xml");
-  assert.ok(rawSheet.includes("=HYPERLINK("));
-  assert.ok(!rawSheet.includes("<f>HYPERLINK("));
-  assert.ok(rawSheet.includes('t="inlineStr"'));
+  assert.ok(strings.includes("=HYPERLINK("));
+  assert.ok(!rawSheet.includes("<f>"));
+  assert.ok(rawSheet.includes('t="s"'));
 
   const model = buildWorkbookModel([record], generatedAt);
   assert.equal(
