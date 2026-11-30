@@ -512,6 +512,26 @@ function styleIndex(style) {
   return { title: 1, header: 2, date: 3, decimal: 4, integer: 5, text: 6, note: 7 }[style];
 }
 
+let sharedStrings = null;
+
+function sharedStringIndex(text) {
+  if (!sharedStrings) throw new Error("Shared string table not initialised.");
+  let index = sharedStrings.map.get(text);
+  if (index === undefined) {
+    index = sharedStrings.list.length;
+    sharedStrings.list.push(text);
+    sharedStrings.map.set(text, index);
+  }
+  sharedStrings.count += 1;
+  return index;
+}
+
+function sharedStringsXml(list, count) {
+  const items = list.map((text) => `<si><t xml:space="preserve">${sanitizeXml(text)}</t></si>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${count}" uniqueCount="${list.length}">${items}</sst>`;
+}
+
 function cellXml(reference, value, style = "text") {
   if (value === null || value === undefined || value === "") return "";
   const styleAttribute = ` s="${styleIndex(style) ?? 0}"`;
@@ -528,7 +548,9 @@ function cellXml(reference, value, style = "text") {
 
   // Inline strings prevent values beginning with =, +, - or @ from being
   // interpreted as formulas when patient-entered text is exported.
-  return `<c r="${reference}"${styleAttribute} t="inlineStr"><is><t xml:space="preserve">${sanitizeXml(value)}</t></is></c>`;
+  // Shared strings (t="s") are also never evaluated as formulas, and unlike
+  // inline strings they render in Google Drive and mobile spreadsheet viewers.
+  return `<c r="${reference}"${styleAttribute} t="s"><v>${sharedStringIndex(String(value))}</v></c>`;
 }
 
 function worksheetXml(sheet) {
@@ -604,6 +626,7 @@ function workbookRelationships(sheets) {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   ${worksheetRelationships}
   <Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId${sheets.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
 </Relationships>`;
 }
 
@@ -620,6 +643,7 @@ function contentTypes(sheets) {
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  <Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
   ${worksheetOverrides}
@@ -749,6 +773,17 @@ function zipStore(entries, generatedAt) {
 export function createWorkbookBuffer(records, generatedAt = new Date()) {
   const sheets = buildWorkbookModel(records, generatedAt);
   const timestamp = generatedAt.toISOString();
+  const table = { list: [], map: new Map(), count: 0 };
+  sharedStrings = table;
+  let worksheetEntries;
+  try {
+    worksheetEntries = sheets.map((sheet, index) => [
+      `xl/worksheets/sheet${index + 1}.xml`,
+      worksheetXml(sheet),
+    ]);
+  } finally {
+    sharedStrings = null;
+  }
   const entries = [
     ["[Content_Types].xml", contentTypes(sheets)],
     ["_rels/.rels", ROOT_RELATIONSHIPS],
@@ -763,7 +798,8 @@ export function createWorkbookBuffer(records, generatedAt = new Date()) {
     ["xl/workbook.xml", workbookXml(sheets)],
     ["xl/_rels/workbook.xml.rels", workbookRelationships(sheets)],
     ["xl/styles.xml", STYLES],
-    ...sheets.map((sheet, index) => [`xl/worksheets/sheet${index + 1}.xml`, worksheetXml(sheet)]),
+    ...worksheetEntries,
+    ["xl/sharedStrings.xml", sharedStringsXml(table.list, table.count)],
   ];
   return zipStore(entries, generatedAt);
 }
